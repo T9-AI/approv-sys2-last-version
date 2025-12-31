@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:520px;margin:0 auto;">
+  <div class="card-h">
+    <h2 class="h2">Two-Factor Setup</h2>
+    <p class="muted">Scan the QR code with Microsoft Authenticator, then continue to verify.</p>
+  </div>
+
+  <div class="row wrap">
+    <div style="width:180px;">
+      {% if qr_data_uri %}
+        <img src="{{ qr_data_uri }}" alt="2FA QR" style="width:180px;height:180px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:#fff;padding:6px;">
+      {% else %}
+        <div class="muted">QR not available</div>
+      {% endif %}
+    </div>
+    <div>
+      <div class="lbl">Account</div>
+      <div class="pill">{{ username }}</div>
+      <div class="lbl" style="margin-top:10px;">Manual Secret</div>
+      <div class="pill" style="word-break:break-all;">{{ secret }}</div>
+    </div>
+  </div>
+
+  <div class="actions" style="margin-top:14px;">
+    <a class="btn primary" href="{{ url_for('twofa_verify') }}">I have set up</a>
+  </div>
+</div>
+{% endblock %}

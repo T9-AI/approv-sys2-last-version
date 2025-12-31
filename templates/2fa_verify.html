@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:420px;margin:0 auto;">
+  <div class="card-h">
+    <h2 class="h2">Two-Factor Verification</h2>
+    <p class="muted">Enter the 6-digit code from your authenticator app.</p>
+  </div>
+
+  <form class="form" method="post">
+    <div>
+      <label class="lbl">Username</label>
+      <div class="pill">{{ username }}</div>
+    </div>
+    <div>
+      <label class="lbl">Verification Code</label>
+      <input class="inp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>
+    </div>
+    <div class="actions">
+      <button class="btn primary" type="submit">Verify</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

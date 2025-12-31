@@ -1,0 +1,816 @@
+{% extends "base.html" %}
+{% block content %}
+{% set req = req if req is defined else {} %}
+{% set projects = projects if projects is defined else [] %}
+{% set req_types = req_types if req_types is defined else [] %}
+{% set next_seq = next_seq if next_seq is defined else 1 %}
+
+<style>
+  /* ===== Exact PDF-like styling (matches your screenshot) ===== */
+  .pdfpage-wrap{ background:#fff; border:1px solid #cfcfcf; box-shadow:0 10px 30px rgba(0,0,0,.18); }
+  .pdfpage{
+    width: 210mm;
+    min-height: 297mm;
+    margin: 0 auto;
+    padding: 8mm 10mm 10mm;
+    background:#fff;
+    color:#000;
+    font-family: Calibri, Arial, sans-serif;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  @media (max-width: 1100px){ .pdfpage{ width:100%; } }
+
+  .hdr{ display:grid; grid-template-columns: 170px 1fr 170px; align-items:center; }
+  .hdr img{ height:44px; object-fit:contain; }
+  .hdr .title{ text-align:center; font-weight:700; }
+
+  .projline{
+    margin-top: 6px;
+    padding: 4px 0;
+    border-top: 1px solid #808080;
+    border-bottom: 1px solid #808080;
+    font-size: 11px;
+  }
+
+  .topgrid{ display:grid; grid-template-columns: 1.15fr .85fr; gap: 12px; margin-top: 6px; }
+  @media (max-width: 1100px){ .topgrid{ grid-template-columns:1fr; } }
+
+  table{ width:100%; border-collapse:collapse; }
+  .kv td{ padding: 1px 4px; vertical-align:middle; }
+  .kv td.k{ width: 160px; font-weight:600; }
+  .kv td.sep{ width: 10px; text-align:center; }
+  .uline{
+    display:block;
+    width:100%;
+    min-width: 260px;
+    border-bottom: 1.5px solid #000;
+    padding: 2px 6px 1px;
+    box-sizing: border-box;
+  }
+  .uline.small{ min-width: 140px; }
+  .uline.wide{ min-width: 360px; }
+  input.inline.uline, select.inline.uline{
+    border:none;
+    outline:none;
+    background: transparent;
+    width:100%;
+    font-size:11px;
+  }
+
+  .route td, .route th{ padding: 2px 4px; font-size: 10.5px; }
+  .route th{ font-weight:600; }
+  .route td{ border-bottom: 1px solid #cfcfcf; }
+  .route .c{ width: 22px; text-align:center; }
+
+  /* radio styled as square checkbox (so it looks exactly like PDF) */
+  .sq{
+    appearance:none;
+    -webkit-appearance:none;
+    width:11px; height:11px;
+    border:1px solid #000;
+    background:#fff;
+    vertical-align:middle;
+    display:inline-block;
+  }
+  .sq:checked{ background:#000; box-shadow: inset 0 0 0 2px #fff; }
+
+  .meta td{ padding: 1px 4px; }
+  .meta td.k{ width: 80px; font-weight:600; }
+  .meta td.sep{ width: 10px; text-align:center; }
+
+  /* Main sections */
+  .main th, .main td{ border: 1px solid #bdbdbd; padding: 3px 5px; vertical-align:top; }
+  .main thead th{
+    background: #1f5fae;
+    color:#fff;
+    font-weight:700;
+    text-align:left;
+  }
+  .main .no{ width: 36px; text-align:center; font-weight:700; }
+  .main .yn{ width: 55px; text-align:center; font-weight:700; }
+  .secbar td{
+    background: #cfe0f6;
+    font-weight:700;
+  }
+  .textblock{ padding: 4px 6px; white-space: pre-wrap; }
+  .ta{
+    width:100%;
+    border:none;
+    border-bottom: 1px solid #000;
+    outline:none;
+    font-family: Calibri, Arial, sans-serif;
+    font-size: 11px;
+    resize: vertical;
+    min-height: 52px;
+    background: transparent;
+  }
+  .ta.boxed{
+    border: 1px solid #000;
+    min-height: 46px;
+    padding: 4px 6px;
+    background:#fff;
+  }
+  .js-yn-field[readonly]{
+    color:#555;
+  }
+  .inline{
+    width:100%;
+    border:none;
+    outline:none;
+    font-family: Calibri, Arial, sans-serif;
+    font-size: 11px;
+    background:transparent;
+  }
+
+  .aed{ width: 55px; text-align:center; }
+  .amt{ width: 120px; text-align:right; }
+
+  /* Approval area */
+  .apbox{ border:1px solid #000; margin-top: 6px; }
+  .apbox .row1 td{ background:#cfe0f6; font-weight:700; padding: 3px 6px; }
+  .apbox .row2 td{ border-top:1px solid #000; padding: 3px 6px; }
+  .apbox .row3 td{ border-top:1px solid #000; padding: 3px 6px; }
+
+  .mgr-card{
+    border:1px solid #000;
+    margin-top: 6px;
+    padding: 8px;
+    display:grid;
+    grid-template-columns: 1.1fr 1fr 1fr;
+    gap: 8px;
+    background:#f8fafc;
+  }
+  @media (max-width: 1100px){
+    .mgr-card{ grid-template-columns: 1fr; }
+  }
+  .mgr-section{
+    border:1px solid #000;
+    border-radius: 6px;
+    background:#fff;
+    padding: 8px;
+  }
+  .mgr-head{ font-weight:700; margin-bottom:6px; }
+  .mgr-options{ display:grid; gap:6px; }
+  .mgr-option{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding: 6px 8px;
+    border:1px solid #000;
+    border-radius: 6px;
+    background:#fff;
+    font-size: 10.5px;
+  }
+  .mgr-comments{ min-height: 120px; }
+  .sig-choice{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:10.5px;
+    font-weight:700;
+    margin: 4px 0;
+  }
+  .sig-tabs{ display:flex; gap:6px; margin: 6px 0; }
+  .sig-tab{
+    border:1px solid #000;
+    background:#fff;
+    padding: 4px 8px;
+    font-size: 10px;
+    cursor:pointer;
+    border-radius: 6px;
+  }
+  .sig-tab.is-active{
+    background:#1f5fae;
+    color:#fff;
+    border-color:#1f5fae;
+  }
+  .sig-pane{
+    border:1px solid #000;
+    border-radius: 6px;
+    padding: 6px;
+    background:#fff;
+  }
+  .sig-upload-preview, .sig-saved-preview{
+    border:1px solid #000;
+    border-radius: 6px;
+    padding: 6px;
+    margin-top: 6px;
+    background:#fff;
+    min-height: 70px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .sig-upload-preview img, .sig-saved-preview img{ max-height: 80px; }
+
+  .siggrid{ margin-top: 12px; display:grid; grid-template-columns: repeat(4, 1fr); gap: 8px; font-size:10px; }
+  @media (max-width: 1100px){ .siggrid{ grid-template-columns: 1fr 1fr; } }
+  .sigcol{ border-top: 1px solid #000; padding-top: 4px; }
+  .status-badge{ display:inline-block; padding:4px 10px; border-radius:10px; background:#1f5fae; color:#fff; font-weight:700; font-size:11px; }
+  .sigimg{ height: 40px; display:block; margin: 4px 0 2px; }
+  .sigdate{ display:inline-block; min-width: 80px; border-bottom: 1px solid #000; padding: 0 4px 1px; }
+
+  /* Setup modal overlay (only first time) */
+  .setupMask{
+    position: fixed; inset:0; background: rgba(0,0,0,.55);
+    display:flex; align-items:center; justify-content:center;
+    z-index: 9999;
+  }
+  .setupCard{
+    width: min(520px, 92vw);
+    background:#fff;
+    color:#111;
+    border-radius: 12px;
+    border: 1px solid #ddd;
+    box-shadow: 0 20px 60px rgba(0,0,0,.35);
+    padding: 16px 16px 12px;
+    font-family: var(--font);
+  }
+  .setupCard h3{ margin:0 0 10px; font-size:16px; }
+  .setupRow{ display:grid; gap:6px; margin-bottom: 10px; }
+  .setupRow label{ font-size: 12px; font-weight:700; }
+  .setupRow select,.setupRow input{
+    padding: 10px 10px; border-radius: 10px; border:1px solid #cfd6df; outline:none;
+  }
+  .setupBtn{
+    width:100%; padding: 10px 12px; border-radius: 10px;
+    border:1px solid #1f5fae; background:#1f5fae; color:#fff; font-weight:800;
+    cursor:pointer;
+  }
+</style>
+
+{% set form_action = None %}
+{% if mode in ['create','setup'] %}
+  {% set form_action = url_for('request_new_post') %}
+{% elif mode == 'edit' %}
+  {% set form_action = url_for('request_edit', request_id=req.id) %}
+{% elif mode == 'manager' %}
+  {% set form_action = url_for('request_decide', request_id=req.id) %}
+{% elif mode == 'detail' and can_submit %}
+  {% set form_action = url_for('request_edit', request_id=req.id) %}
+{% else %}
+  {% set form_action = url_for('request_detail', request_id=req.id) %}
+{% endif %}
+<form method="post" id="reqForm" action="{{ form_action }}" enctype="multipart/form-data" data-readonly="{{ '1' if read_only else '' }}">
+  {% if csrf_token is defined %}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% endif %}
+
+  <!-- hidden fields for auto header -->
+  <input type="hidden" name="project_code" id="project_code" value="{{ req.project_code or '' }}">
+  <input type="hidden" name="project_name" id="project_name" value="{{ req.project_name or '' }}">
+  <input type="hidden" name="unit_no" id="unit_no" value="{{ req.unit_no or '' }}">
+  <input type="hidden" name="request_type_code" id="request_type_code" value="{{ req.request_type_code or '' }}">
+  <input type="hidden" name="request_type_label" id="request_type_label" value="{{ req.request_type_label or '' }}">
+  <input type="hidden" name="request_type" id="request_type" value="{{ req.request_type or req.request_type_label or '' }}">
+
+  <input type="hidden" name="decision_request_no" id="decision_request_no" value="{{ req.decision_request_no or '' }}">
+  <input type="hidden" name="decision_request_by" id="decision_request_by" value="{{ req.decision_request_by or (user.full_name if user else '') }}">
+
+  <div class="pdfpage-wrap">
+    <div class="pdfpage">
+
+      <div class="hdr">
+        <div><img src="{{ url_for('static', filename='img/amwaj.png') }}" alt="AMWAJ"></div>
+        <div class="title">Decision Request Form</div>
+        <div style="text-align:right"><img src="{{ url_for('static', filename='img/accurex.png') }}" alt="ACCUREX"></div>
+      </div>
+
+      <div style="text-align:right; margin-top:4px;">
+        <span class="status-badge">{{ req.status_text or req.status_label or req.status or 'Draft' }}</span>
+      </div>
+
+      <div class="projline" id="projLine">
+        {{ (req.project_name or "") }}{% if req.project_name %} | {% endif %}{{ (req.request_type_label or "") }}
+      </div>
+
+      <div class="topgrid">
+        <!-- Left KV -->
+        <div>
+          <table class="kv">
+            <tr>
+              <td class="k">Decision Request No</td><td class="sep">:</td>
+              <td><span class="uline wide" id="drNoTxt">{{ req.decision_request_no or "" }}</span></td>
+            </tr>
+            <tr>
+              <td class="k">Decision Request by</td><td class="sep">:</td>
+              <td><span class="uline wide" id="drByTxt">{{ req.decision_request_by or (user.full_name if user else "") }}</span></td>
+            </tr>
+            <tr>
+              <td class="k">Subject</td><td class="sep">:</td>
+              <td><span class="uline wide"><input class="inline" name="subject" value="{{ req.subject or '' }}"></span></td>
+            </tr>
+            <tr>
+              <td class="k">Reason for Decision</td><td class="sep">:</td>
+              <td><span class="uline wide"><input class="inline" name="reason_for_decision" value="{{ req.reason_for_decision or '' }}"></span></td>
+            </tr>
+          </table>
+        </div>
+
+        <!-- Right: route + meta -->
+        <div>
+          {% set route_managers = managers if managers is defined else [] %}
+          {% if (route_managers|length == 0) and template_steps is defined and template_steps %}
+            {% set ns = namespace(list=[]) %}
+            {% for s in template_steps %}
+              {% set _ = ns.list.append({'id': s.manager_id, 'full_name': s.full_name}) %}
+            {% endfor %}
+            {% set route_managers = ns.list %}
+          {% endif %}
+          <table class="route">
+            <thead>
+              <tr>
+                <th class="c">to</th>
+                <th class="c">cc</th>
+                <th>Name</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if route_managers|length == 0 %}
+                <tr><td colspan="3" class="muted">No managers configured.</td></tr>
+              {% else %}
+                {% for m in route_managers %}
+                <tr data-manager-route="{{ m.id }}">
+                  <td class="c">
+                    <label style="display:flex;align-items:center;gap:6px;justify-content:center;">
+                      <input class="sq" type="radio" name="route_{{ m.id }}" value="to"
+                        {% if req.route_map is defined and req.route_map and req.route_map[m.id|string]=='to' %}checked{% endif %}>
+                      <span style="font-size:10px;"></span>
+                    </label>
+                  </td>
+                  <td class="c">
+                    <label style="display:flex;align-items:center;gap:6px;justify-content:center;">
+                      <input class="sq" type="radio" name="route_{{ m.id }}" value="cc"
+                        {% if req.route_map is defined and req.route_map and req.route_map[m.id|string]=='cc' %}checked{% endif %}>
+                      <span style="font-size:10px;"></span>
+                    </label>
+                  </td>
+                  <td>{{ m.full_name }}</td>
+                </tr>
+                {% endfor %}
+              {% endif %}
+            </tbody>
+          </table>
+
+          <table class="meta" style="margin-top:6px;">
+            <tr>
+              <td class="k">Date</td><td class="sep">:</td>
+              <td><input class="inline uline small js-date" type="date" name="req_date" value="{{ req.req_date or '' }}"></td>
+            </tr>
+            <tr>
+              <td class="k">Priority</td><td class="sep">:</td>
+              {% set _pri = req.priority or req.meta.priority or '' %}
+              <td>
+                <select class="inline uline small" name="priority">
+                  <option value="">Select</option>
+                  <option value="High" {% if _pri=='High' %}selected{% endif %}>High</option>
+                  <option value="Medium" {% if _pri=='Medium' %}selected{% endif %}>Medium</option>
+                  <option value="Low" {% if _pri=='Low' %}selected{% endif %}>Low</option>
+                </select>
+              </td>
+            </tr>
+            <tr>
+              <td class="k">Decision due</td><td class="sep">:</td>
+              <td><input class="inline uline small js-date" type="date" name="decision_due" value="{{ req.decision_due or '' }}"></td>
+            </tr>
+            <tr>
+              <td class="k">Note</td><td class="sep">:</td>
+              <td><input class="inline uline small" name="note" value="{{ req.note or '' }}"></td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- Main table -->
+      <table class="main" style="margin-top:8px;">
+        <thead>
+          <tr>
+            <th class="no">No.</th>
+            <th>Item</th>
+            <th class="yn">YES</th>
+            <th class="yn">NO</th>
+          </tr>
+        </thead>
+
+        <!-- 1 -->
+        <tr class="secbar">
+          <td class="no">1.</td>
+          <td colspan="3">Short Description</td>
+        </tr>
+        <tr>
+          <td class="no"></td>
+          <td colspan="3">
+            <div class="textblock">
+              <textarea class="ta" name="sec1_short_desc">{{ req.sec1_short_desc or '' }}</textarea>
+              <div style="margin-top:3px;">Refer to the attached Comparison sheet for the details</div>
+            </div>
+          </td>
+        </tr>
+
+        <!-- 2 -->
+        <tr class="secbar">
+          <td class="no">2.</td>
+          <td>Financial &amp; Cost Impact</td>
+          <td class="yn"><label style="display:flex;align-items:center;gap:6px;justify-content:center;"><input class="sq js-yn-toggle" type="checkbox" name="sec2_yes" data-yn-section="sec2" data-yn-choice="yes" {% if req.sec2_yes %}checked{% endif %}> YES</label></td>
+          <td class="yn"><label style="display:flex;align-items:center;gap:6px;justify-content:center;"><input class="sq js-yn-toggle" type="checkbox" name="sec2_no" data-yn-section="sec2" data-yn-choice="no" {% if req.sec2_no %}checked{% endif %}> NO</label></td>
+        </tr>
+        <tr>
+          <td class="no"></td>
+          <td colspan="3">
+            <table style="width:100%;">
+              <tr>
+                <td>BOQ Cost for Sanitaryware is</td>
+                <td class="aed">AED</td>
+                <td class="amt"><input class="inline uline small js-yn-field" data-yn-section="sec2" name="sec2_boq" value="{{ req.sec2_boq or '' }}"></td>
+              </tr>
+              <tr>
+                <td>Proposed Cost for Sanitaryware (Lvl, M Kitchen &amp; Bath Gallery) is</td>
+                <td class="aed">AED</td>
+                <td class="amt"><input class="inline uline small js-yn-field" data-yn-section="sec2" name="sec2_proposed" value="{{ req.sec2_proposed or '' }}"></td>
+              </tr>
+              <tr>
+                <td><b>Variation</b></td>
+                <td class="aed">AED</td>
+                <td class="amt"><input class="inline uline small js-yn-field" data-yn-section="sec2" name="sec2_variation" value="{{ req.sec2_variation or '' }}"></td>
+              </tr>
+              <tr>
+                <td>The initial budget Amount was</td>
+                <td colspan="2">
+                  <textarea class="ta js-yn-field" data-yn-section="sec2" name="sec2_notes" style="min-height:34px;">{{ req.sec2_notes or '' }}</textarea>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <!-- 3 -->
+        <tr class="secbar">
+          <td class="no">3.</td>
+          <td>Program &amp; Impact on Completion Date</td>
+          <td class="yn"><label style="display:flex;align-items:center;gap:6px;justify-content:center;"><input class="sq js-yn-toggle" type="checkbox" name="sec3_yes" data-yn-section="sec3" data-yn-choice="yes" {% if req.sec3_yes %}checked{% endif %}> YES</label></td>
+          <td class="yn"><label style="display:flex;align-items:center;gap:6px;justify-content:center;"><input class="sq js-yn-toggle" type="checkbox" name="sec3_no" data-yn-section="sec3" data-yn-choice="no" {% if req.sec3_no %}checked{% endif %}> NO</label></td>
+        </tr>
+        <tr>
+          <td class="no"></td>
+          <td colspan="3"><textarea class="ta js-yn-field" data-yn-section="sec3" name="sec3_notes" style="min-height:28px;">{{ req.sec3_notes or '' }}</textarea></td>
+        </tr>
+
+        <!-- 4 -->
+        <tr class="secbar">
+          <td class="no">4.</td>
+          <td>Quality Impact</td>
+          <td class="yn"><label style="display:flex;align-items:center;gap:6px;justify-content:center;"><input class="sq js-yn-toggle" type="checkbox" name="sec4_yes" data-yn-section="sec4" data-yn-choice="yes" {% if req.sec4_yes %}checked{% endif %}> YES</label></td>
+          <td class="yn"><label style="display:flex;align-items:center;gap:6px;justify-content:center;"><input class="sq js-yn-toggle" type="checkbox" name="sec4_no" data-yn-section="sec4" data-yn-choice="no" {% if req.sec4_no %}checked{% endif %}> NO</label></td>
+        </tr>
+        <tr>
+          <td class="no"></td>
+          <td colspan="3"><textarea class="ta js-yn-field" data-yn-section="sec4" name="sec4_notes" style="min-height:28px;">{{ req.sec4_notes or '' }}</textarea></td>
+        </tr>
+
+        <!-- 5 -->
+        <tr class="secbar">
+          <td class="no">5.</td>
+          <td colspan="3">Approval Recommendation</td>
+        </tr>
+        <tr>
+          <td class="no"></td>
+          <td colspan="3">
+            <div class="textblock">
+              <!-- Optional general text (kept to match PDF layout) -->
+              <textarea class="ta" name="sec5_recommendation" style="min-height:42px;">{{ req.sec5_recommendation or '' }}</textarea>
+
+              {% if approval_slots is defined and approval_slots %}
+                <div class="approval-area">
+                  {% for slot in approval_slots %}
+                    <div class="apbox">
+                      {% if slot.can_sign is defined and slot.can_sign %}
+                        <div class="mgr-card">
+                          <div class="mgr-section">
+                            <div class="mgr-head">Decision</div>
+                            <div class="mgr-options">
+                              <label class="mgr-option"><input class="sq" type="radio" name="decision_{{ slot.manager_id }}" value="approved" {% if slot.decision=='approved' %}checked{% endif %}> Approved</label>
+                              <label class="mgr-option"><input class="sq" type="radio" name="decision_{{ slot.manager_id }}" value="approved_noted" {% if slot.decision=='approved_noted' %}checked{% endif %}> Approved as noted</label>
+                              <label class="mgr-option"><input class="sq" type="radio" name="decision_{{ slot.manager_id }}" value="need_review" {% if slot.decision=='need_review' %}checked{% endif %}> To be revised</label>
+                              <label class="mgr-option"><input class="sq" type="radio" name="decision_{{ slot.manager_id }}" value="rejected" {% if slot.decision=='rejected' %}checked{% endif %}> Rejected</label>
+                            </div>
+                          </div>
+                          <div class="mgr-section">
+                            <div class="mgr-head">{{ slot.manager_name }} Comments</div>
+                            <textarea class="ta boxed mgr-comments" name="comment_{{ slot.manager_id }}">{{ slot.comment or '' }}</textarea>
+                          </div>
+                          <div class="mgr-section" data-sig-widget="1">
+                            <div class="mgr-head">Signature</div>
+                            {% if saved_signature_data_url %}
+                              <label class="sig-choice">
+                                <input class="sq" type="checkbox" name="use_saved_signature" value="1" checked> Use saved signature
+                              </label>
+                              <div class="sig-saved-preview">
+                                <img src="{{ saved_signature_data_url }}" alt="Saved signature">
+                              </div>
+                            {% endif %}
+                            <div class="sig-tabs">
+                              <button type="button" class="sig-tab is-active" data-sig-tab="draw">Draw</button>
+                              <button type="button" class="sig-tab" data-sig-tab="upload">Upload</button>
+                            </div>
+                            <div class="sig-pane" data-sig-pane="draw">
+                              <canvas data-sig-canvas="1" class="sig-canvas" style="width:100%;height:110px;"></canvas>
+                              <input type="hidden" data-sig-output="1" name="signature_data_{{ slot.manager_id }}">
+                              <button type="button" data-sig-clear="1" class="btn" style="margin-top:6px;">Clear</button>
+                            </div>
+                            <div class="sig-pane" data-sig-pane="upload" hidden>
+                              <input type="file" name="signature_upload" data-sig-upload="1" accept="image/png,image/jpeg">
+                              <div class="sig-upload-preview" data-sig-upload-preview="1">
+                                <span class="muted small">No image selected.</span>
+                              </div>
+                              <div class="muted small" style="margin-top:6px;">PNG/JPG up to 2MB.</div>
+                            </div>
+                            <label class="sig-choice">
+                              <input class="sq" type="checkbox" name="save_default_signature" value="1"> Save as default
+                            </label>
+                          </div>
+                        </div>
+                      {% else %}
+                        <table>
+                          <tr class="row1">
+                            <td>
+                              <label><input class="sq" type="radio" name="decision_{{ slot.manager_id }}" value="approved" {% if slot.decision=='approved' %}checked{% endif %}> Approved</label>
+                              &nbsp;&nbsp;
+                              <label><input class="sq" type="radio" name="decision_{{ slot.manager_id }}" value="approved_noted" {% if slot.decision=='approved_noted' %}checked{% endif %}> Approved as noted</label>
+                              &nbsp;&nbsp;
+                              <label><input class="sq" type="radio" name="decision_{{ slot.manager_id }}" value="need_review" {% if slot.decision=='need_review' %}checked{% endif %}> To be revised</label>
+                              &nbsp;&nbsp;
+                              <label><input class="sq" type="radio" name="decision_{{ slot.manager_id }}" value="rejected" {% if slot.decision=='rejected' %}checked{% endif %}> Rejected</label>
+                            </td>
+                          </tr>
+                          <tr class="row2">
+                            <td style="background:#cfe0f6; font-weight:700;">
+                              {{ slot.manager_name }} Comments:
+                            </td>
+                          </tr>
+                          <tr class="row3">
+                            <td>
+                              <div class="textblock" style="padding:0;">
+                                {{ slot.comment or "" }}
+                              </div>
+                              {% if slot.signature_url %}
+                                <img class="sigimg" src="{{ slot.signature_url }}" alt="Signature">
+                              {% endif %}
+                            </td>
+                          </tr>
+                        </table>
+                      {% endif %}
+                    </div>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      {# Signature footer (match PDF bottom) #}
+      {% set slots = approval_signatures if approval_signatures is defined else [] %}
+      {% set s1 = slots[0] if slots|length>0 else None %}
+      {% set s2 = slots[1] if slots|length>1 else None %}
+      {% set s3 = slots[2] if slots|length>2 else None %}
+
+      <div class="siggrid">
+        <div class="sigcol">
+          <div><b>Submitted by :</b></div>
+          <div>{{ user.full_name if user else "" }}</div>
+          <div><b>Signature</b></div>
+          {% if req.submitter_sig_url %}<img class="sigimg" src="{{ req.submitter_sig_url }}">{% endif %}
+          <div><b>Date</b> <span class="sigdate">{{ req.req_date or "" }}</span></div>
+        </div>
+
+        <div class="sigcol">
+          <div><b>Reviewed by :</b></div>
+          <div>{{ s1.manager_name if s1 else "" }}</div>
+          <div><b>Signature</b></div>
+          {% if s1 and s1.signature_url %}<img class="sigimg" src="{{ s1.signature_url }}">{% endif %}
+          <div><b>Date</b> <span class="sigdate">{{ s1.signed_at if s1 and s1.signed_at else "" }}</span></div>
+        </div>
+
+        <div class="sigcol">
+          <div><b>Recommendation by :</b></div>
+          <div>{{ s2.manager_name if s2 else "" }}</div>
+          <div><b>Signature</b></div>
+          {% if s2 and s2.signature_url %}<img class="sigimg" src="{{ s2.signature_url }}">{% endif %}
+          <div><b>Date</b> <span class="sigdate">{{ s2.signed_at if s2 and s2.signed_at else "" }}</span></div>
+        </div>
+
+        <div class="sigcol">
+          <div><b>Decision by :</b></div>
+          <div>{{ s3.manager_name if s3 else "" }}</div>
+          <div><b>Signature</b></div>
+          {% if s3 and s3.signature_url %}<img class="sigimg" src="{{ s3.signature_url }}">{% endif %}
+          <div><b>Date</b> <span class="sigdate">{{ s3.signed_at if s3 and s3.signed_at else "" }}</span></div>
+        </div>
+      </div>
+
+      {% if mode != 'detail' or can_submit %}
+        <div style="margin-top:10px; display:flex; justify-content:flex-end;">
+          {% if mode == 'manager' %}
+            <button class="btn primary" type="submit">Submit Decision</button>
+          {% else %}
+            <button class="btn primary" type="submit" name="submit_action" value="submit">Submit</button>
+          {% endif %}
+        </div>
+      {% endif %}
+
+    </div>
+  </div>
+</form>
+
+{# ===== Setup Overlay (shows only when header not filled yet) ===== #}
+<div class="setupMask" id="setupMask" style="display:none;">
+  <div class="setupCard">
+    <h3>Start New Request</h3>
+
+    <div class="setupRow">
+      <label>Project</label>
+      <select id="selProject">
+        <option value="">Select project...</option>
+        {% for code,label in projects %}
+          <option value="{{ code }}" data-label="{{ label }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="setupRow">
+      <label>Unit No</label>
+      <input id="selUnit" type="text" placeholder="Enter unit no">
+    </div>
+
+    <div class="setupRow">
+      <label>Request Type</label>
+      <select id="selType" name="request_type">
+        <option value="">Select type...</option>
+        {% for label in req_types %}
+          <option value="{{ label }}" data-label="{{ label }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+
+    <button class="setupBtn" type="button" id="btnStart">Continue</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const mask = document.getElementById("setupMask");
+  const project_code = document.getElementById("project_code");
+  const project_name = document.getElementById("project_name");
+  const unit_no = document.getElementById("unit_no");
+  const request_type_code = document.getElementById("request_type_code");
+  const request_type_label = document.getElementById("request_type_label");
+  const dr_no = document.getElementById("decision_request_no");
+  const dr_by = document.getElementById("decision_request_by");
+  const request_type = document.getElementById("request_type");
+
+  const drNoTxt = document.getElementById("drNoTxt");
+  const drByTxt = document.getElementById("drByTxt");
+  const projLine = document.getElementById("projLine");
+
+  const selProject = document.getElementById("selProject");
+  const selUnit = document.getElementById("selUnit");
+  const selType = document.getElementById("selType");
+  const btnStart = document.getElementById("btnStart");
+
+  function showMaskIfNeeded(){
+    const has = (dr_no.value || "").trim();
+    if(!has){
+      mask.style.display = "flex";
+    }
+  }
+
+  function z3(n){
+    n = parseInt(n||0,10);
+    return String(n).padStart(3,"0");
+  }
+
+  function slugify(val){
+    const s = (val || "").trim();
+    if (!s) return "";
+    return s
+      .replace(/[^A-Za-z0-9]+/g, "_")
+      .replace(/_+/g, "_")
+      .replace(/^_+|_+$/g, "");
+  }
+
+  function cleanUnit(val){
+    const s = (val || "").trim();
+    if (!s) return "";
+    return s.replace(/\s+/g, "").replace(/[^A-Za-z0-9]+/g, "");
+  }
+
+  btnStart.addEventListener("click", ()=>{
+    const pc = selProject.value.trim();
+    const pl = selProject.selectedOptions[0]?.dataset?.label || "";
+    const unRaw = selUnit ? selUnit.value.trim() : "";
+    const tc = selType.value.trim();
+    const tl = selType.selectedOptions[0]?.dataset?.label || "";
+
+    if(!pc || !unRaw || !tc){
+      alert("Select Project + Unit + Type");
+      return;
+    }
+
+    // fill hidden fields
+    project_code.value = pc;
+    project_name.value = pl;
+    unit_no.value = unRaw;
+    request_type_code.value = tc;
+    request_type_label.value = tl;
+    request_type.value = tl;
+
+    // build DR number (UI). Server will generate final one on submit too.
+    const seq = z3({{ next_seq }});
+    const unitCode = cleanUnit(unRaw);
+    const code = `${unitCode}_${slugify(pl)}_${slugify(tl)}-${seq}`;
+
+    dr_no.value = code;
+    drNoTxt.textContent = code;
+
+    const by = dr_by.value || drByTxt.textContent || "";
+    drByTxt.textContent = by;
+
+    projLine.textContent = `${pl} | ${tl}`;
+
+    mask.style.display = "none";
+  });
+
+  showMaskIfNeeded();
+})();
+</script>
+
+<script>
+(function(){
+  const toggles = Array.from(document.querySelectorAll(".js-yn-toggle"));
+  if (!toggles.length) return;
+
+  function getToggle(section, choice){
+    return document.querySelector(`.js-yn-toggle[data-yn-section="${section}"][data-yn-choice="${choice}"]`);
+  }
+
+  function getFields(section){
+    return Array.from(document.querySelectorAll(`.js-yn-field[data-yn-section="${section}"]`));
+  }
+
+  const naValue = "n/a";
+
+  function applySection(section){
+    const yes = getToggle(section, "yes");
+    const no = getToggle(section, "no");
+    const noChecked = no && no.checked;
+    const fields = getFields(section);
+    if (noChecked){
+      fields.forEach((f) => {
+        f.value = naValue;
+        f.readOnly = true;
+      });
+      return;
+    }
+    fields.forEach((f) => {
+      if ((f.value || "").toLowerCase() === naValue) f.value = "";
+      f.readOnly = false;
+    });
+  }
+
+  toggles.forEach((t) => {
+    t.addEventListener("change", () => {
+      const section = t.dataset.ynSection;
+      const choice = t.dataset.ynChoice;
+      if (choice === "yes") {
+        const no = getToggle(section, "no");
+        if (no) no.checked = false;
+      } else if (choice === "no") {
+        const yes = getToggle(section, "yes");
+        if (yes) yes.checked = false;
+      }
+      applySection(section);
+    });
+  });
+
+  const sections = [...new Set(toggles.map((t) => t.dataset.ynSection))];
+  sections.forEach(applySection);
+})();
+</script>
+
+<script>
+(function(){
+  const form = document.getElementById("reqForm");
+  if (!form || form.dataset.readonly !== "1") return;
+  const controls = form.querySelectorAll("input, select, textarea");
+  controls.forEach((el) => {
+    if (el.type === "hidden") return;
+    if (el.closest(".approval-area")) return;
+    el.disabled = true;
+    el.readOnly = true;
+  });
+})();
+</script>
+
+{% endblock %}

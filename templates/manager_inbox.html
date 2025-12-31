@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <div class="card-h">
+    <h2 class="h2">Manager Inbox</h2>
+    <p class="muted">{{ user.full_name }}</p>
+  </div>
+
+  <form class="form" method="get" style="margin-bottom:12px;">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+      <label class="lbl" style="margin:0;">Filter</label>
+      {% set fk = filter_key or 'all' %}
+      <select class="inp" name="filter" onchange="this.form.submit()">
+        <option value="all" {% if fk == 'all' %}selected{% endif %}>All</option>
+        <option value="needs_signature" {% if fk == 'needs_signature' %}selected{% endif %}>Needs my signature</option>
+        <option value="cc" {% if fk == 'cc' %}selected{% endif %}>CC / Viewing only</option>
+        <option value="completed" {% if fk == 'completed' %}selected{% endif %}>Completed</option>
+        <option value="pending" {% if fk == 'pending' %}selected{% endif %}>Pending / In review</option>
+        <option value="returned" {% if fk == 'returned' %}selected{% endif %}>Returned / Need revision</option>
+      </select>
+    </div>
+  </form>
+
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>Request No</th>
+          <th>Created By</th>
+          <th>Status</th>
+          <th>Role</th>
+          <th>Created</th>
+          <th>Updated</th>
+          <th>Open</th>
+          <th>Report</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.request_no }}</td>
+          <td>{{ r.created_by_name }}</td>
+          <td><span class="badge">{{ r.status_text }}</span></td>
+          <td class="muted small">{{ r.manager_role_label or (r.inbox_role|upper) }}</td>
+          <td class="muted small">{{ r.created_at }}</td>
+          <td class="muted small">{{ r.updated_at }}</td>
+          <td><a class="link" href="{{ url_for('request_detail', request_id=r.id) }}">Open</a></td>
+          <td><a class="link" href="{{ url_for('report_view', request_id=r.id) }}">Report</a></td>
+        </tr>
+        {% endfor %}
+        {% if rows|length == 0 %}
+          <tr><td colspan="8" class="muted">No assigned requests.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
